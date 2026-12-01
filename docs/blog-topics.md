@@ -22,7 +22,7 @@ redaction et de verification (1 = rapide, 5 = lourd).
 | --- | --- | --- | --- | --- |
 | B1 | Transcrire les debats d'une assemblee parlementaire sans trahir la parole publique | Pipeline audio, ASR, correction, GED, gouvernance des donnees | traite (`transcription-debats-parlementaires`, 12/11/2026) | 4 |
 | B2 | Un modele de ML sur GPU en production : latence, couts et supervision | Deploiement GPU, ELK + Grafana, derive de modele, alerting | a traiter | 4 |
-| B3 | Recherche semantique pour des PME francophones : du mapping Elasticsearch au ranking | Analyse multi-langue, synonymes metier, evaluation | a traiter | 3 |
+| B3 | Recherche semantique pour des PME francophones : du mapping Elasticsearch au ranking | Analyse multi-langue, synonymes metier, evaluation | traite (`recherche-semantique-pme-francophones`, 01/12/2026) | 3 |
 | B4 | Un chatbot institutionnel ancre dans des documents officiels | RAG, sources citees, garde-fous, evaluation | a traiter | 4 |
 
 ## Pilier C - Fintech, microfinance et produits de terrain
@@ -44,7 +44,7 @@ redaction et de verification (1 = rapide, 5 = lourd).
 
 1. ~~**B1** - Transcrire les debats parlementaires~~ (publie le 12/11/2026)
 2. ~~**A1** - Un blog Phoenix LiveView qui se publie tout seul~~ (publie le 22/11/2026)
-3. **B3** - Recherche semantique pour des PME francophones
+3. ~~**B3** - Recherche semantique pour des PME francophones~~ (programme le 08/12/2026)
 4. **C1** - Microfinance offline-first
 5. **A2** - Phoenix sur Fly.io : persistance par volume
 6. **D1** - Keycloak et federation d'identites
