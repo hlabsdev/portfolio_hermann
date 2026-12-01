@@ -85,6 +85,13 @@ Le prompt récurrent peut être exécuté par un planificateur. Les wrappers
 `docs/claude-task.md`, vérifient la présence du CLI `claude` et du jeton, puis lancent
 Claude en mode headless.
 
+Par défaut, ils passent `--permission-mode acceptEdits` pour que Claude puisse écrire les
+fichiers. Pour une exécution totalement non interactive, autoriser explicitement les
+outils nécessaires avec la variable `CLAUDE_EXTRA_ARGS` (par exemple
+`--allowedTools "Bash,Edit,Write,Read,WebFetch,WebSearch"`), ou choisir un autre mode via
+`CLAUDE_PERMISSION_MODE`. N'utiliser `bypassPermissions` que dans un environnement isolé.
+Sans autorisation adaptée, Claude peut rester bloqué sur une demande de permission.
+
 ```sh
 # macOS / Linux (cron, 1er, 11 et 21 à 09:00)
 0 9 1,11,21 * * /chemin/portfolio_hermann/scripts/run-blog-task.sh

@@ -14,4 +14,6 @@ if [ -z "${BLOG_PUBLISH_TOKEN:-}" ]; then
   exit 2
 fi
 
-exec claude -p "$(cat docs/claude-task.md)"
+PERMISSION_MODE="${CLAUDE_PERMISSION_MODE:-acceptEdits}"
+# shellcheck disable=SC2086
+exec claude --permission-mode "$PERMISSION_MODE" ${CLAUDE_EXTRA_ARGS:-} -p "$(cat docs/claude-task.md)"
