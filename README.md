@@ -103,6 +103,10 @@ Le build Docker exécute `mix deps.get`, `mix assets.deploy` (Tailwind + esbuild
 
 ## Automatisation du blog
 
+* Pour Claude Code, le dépôt est prêt : [CLAUDE.md](CLAUDE.md) donne le contexte et
+  [docs/claude-task.md](docs/claude-task.md) contient le prompt de la tâche récurrente.
+  Les wrappers `scripts/run-blog-task.ps1` et `scripts/run-blog-task.sh` lancent cette tâche
+  avec le jeton fourni par l'environnement, sans l'écrire dans le dépôt.
 * Une tâche planifiée rédige et programme trois articles par mois : voir le
   [mode opératoire](docs/blog-automation-task.md), la [banque de sujets](docs/blog-topics.md)
   et le [registre des publications](docs/blog-published.md).
