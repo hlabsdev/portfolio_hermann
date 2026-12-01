@@ -17,6 +17,9 @@ tache.
 * Resultat attendu : un article envoye avec `status: "scheduled"` et une date de
   publication a J+7, ce qui laisse une semaine de relecture avant mise en ligne.
   Pour publier immediatement, remplacer `scheduled` par `published` a l'etape 6.
+* Execution par Claude Code : lire [CLAUDE.md](../CLAUDE.md), executer le prompt de
+  [docs/claude-task.md](claude-task.md) ; les wrappers `scripts/run-blog-task.ps1` et
+  `scripts/run-blog-task.sh` gerent le lancement planifie.
 
 ## Prerequis
 
