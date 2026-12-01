@@ -54,6 +54,11 @@ Le jeton doit être défini dans l'environnement du planificateur (coffre de sec
 profil utilisateur). Un jeton absent fait échouer le wrapper avec le code 2, sans rien
 publier ; un CLI `claude` absent échoue avec le code 127.
 
+Les wrappers passent `--permission-mode acceptEdits` par défaut. Pour une exécution
+totalement non interactive, ajouter les autorisations nécessaires via `CLAUDE_EXTRA_ARGS`
+(par exemple `--allowedTools "Bash,Edit,Write,Read,WebFetch,WebSearch"`) ou adapter
+`CLAUDE_PERMISSION_MODE`. Réserver `bypassPermissions` aux environnements isolés.
+
 ## Déclenchement manuel
 
 ```sh
