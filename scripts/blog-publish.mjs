@@ -3,22 +3,43 @@
  * Client de publication du blog Portfolio Hermann.
  *
  * Utilise l'API privee documentee dans docs/blog-automation.md.
- * Le jeton BLOG_PUBLISH_TOKEN est lu dans l'environnement et n'est jamais affiche.
+ * Le jeton BLOG_PUBLISH_TOKEN est lu dans l'environnement, sinon dans le fichier
+ * prive ~/.config/portfolio-hermann/blog.env (ligne BLOG_PUBLISH_TOKEN=...,
+ * chmod 600, hors du depot). Il n'est jamais affiche.
  *
  * Usage :
  *   node scripts/blog-publish.mjs check
- *   node scripts/blog-publish.mjs article --file article.json [--status draft|scheduled|published] [--dry-run]
+ *   node scripts/blog-publish.mjs list
+ *   node scripts/blog-publish.mjs get --slug mon-slug [--out article.md]
+ *   node scripts/blog-publish.mjs backup [--dir ~/backups/portfolio-hermann]
+ *   node scripts/blog-publish.mjs article --file article.md|article.json [--status draft|scheduled|published] [--dry-run]
+ *
+ * Format article.md (source versionnee dans content/blog/<slug>/article.md) :
+ *   ---
+ *   title: Mon titre
+ *   slug: mon-slug
+ *   summary: Resume de 130 a 160 caracteres.
+ *   tags: Elixir, Phoenix
+ *   cover_url: /article-media/xxx.webp
+ *   status: scheduled
+ *   published_at: 2026-12-18T09:00:00Z
+ *   ---
+ *   Corps en Markdown...
  *   node scripts/blog-publish.mjs media --file cover.webp --alt "Description"
  *   node scripts/blog-publish.mjs delete --slug mon-slug
  *
  * Codes de sortie : 0 succes, 1 erreur API, 2 usage ou configuration.
  */
 
-import { readFile } from "node:fs/promises";
-import { basename, extname } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, extname, join } from "node:path";
 
 const BASE_URL = (process.env.BLOG_API_URL || "https://portfolio-hermann.fly.dev").replace(/\/+$/, "");
-const TOKEN = process.env.BLOG_PUBLISH_TOKEN || "";
+const TOKEN_FILE =
+  process.env.BLOG_TOKEN_FILE || join(homedir(), ".config", "portfolio-hermann", "blog.env");
+const TOKEN = process.env.BLOG_PUBLISH_TOKEN || readTokenFile(TOKEN_FILE);
 const STATUSES = ["draft", "scheduled", "published"];
 const IMAGE_TYPES = {
   ".jpg": "image/jpeg",
@@ -27,6 +48,24 @@ const IMAGE_TYPES = {
   ".gif": "image/gif",
   ".webp": "image/webp",
 };
+
+// Lit BLOG_PUBLISH_TOKEN=... dans un fichier prive. Refuse un fichier lisible
+// par d'autres utilisateurs (permissions attendues : 600).
+function readTokenFile(path) {
+  let content;
+  try {
+    if (process.platform !== "win32" && (statSync(path).mode & 0o077) !== 0) {
+      console.error("ATTENTION: " + path + " est lisible par d'autres utilisateurs ; executez chmod 600 dessus.");
+      return "";
+    }
+    content = readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+  const line = content.split(/\r?\n/).find((l) => /^\s*(export\s+)?BLOG_PUBLISH_TOKEN\s*=/.test(l));
+  if (!line) return "";
+  return line.replace(/^\s*(export\s+)?BLOG_PUBLISH_TOKEN\s*=\s*/, "").trim().replace(/^["']|["']$/g, "");
+}
 
 function fail(message, code = 1) {
   console.error("ERREUR: " + message);
@@ -55,7 +94,8 @@ function parseArgs(argv) {
 function requireToken() {
   if (!TOKEN) {
     fail(
-      "BLOG_PUBLISH_TOKEN est absent de l'environnement. Configurez le secret Fly puis le coffre de secrets de la tache, sans jamais coller le jeton dans un fichier du depot.",
+      "BLOG_PUBLISH_TOKEN introuvable (ni variable d'environnement, ni " + TOKEN_FILE + "). " +
+        "Creez ce fichier (chmod 600) avec la ligne BLOG_PUBLISH_TOKEN=<jeton>, sans jamais le mettre dans le depot.",
       2,
     );
   }
@@ -109,6 +149,12 @@ function validateArticle(article) {
       else if (when.getTime() <= Date.now()) problems.push("published_at doit etre dans le futur");
     }
   }
+  if (article.body_markdown && /\[À CONFIRMER/i.test(article.body_markdown) && article.status !== "draft") {
+    problems.push("il reste des marqueurs [À CONFIRMER ...] : envoyer en draft tant qu'ils ne sont pas resolus");
+  }
+  if (article.summary && (article.summary.length < 130 || article.summary.length > 160)) {
+    console.error("ATTENTION: summary fait " + article.summary.length + " caracteres (130 a 160 attendus pour la meta description).");
+  }
   if (article.body_markdown && /<[a-z][\s\S]*>/i.test(article.body_markdown)) {
     problems.push("le HTML brut n'est pas rendu: utilisez uniquement du Markdown");
   }
@@ -120,25 +166,86 @@ function validateArticle(article) {
 
 async function commandCheck() {
   requireToken();
-  const result = await api("/api/articles", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: "", body_markdown: "" }),
-  });
-  if (result.status === 400 || result.status === 422) {
-    console.log("OK: API joignable sur " + BASE_URL + " et jeton accepte (HTTP " + result.status + " attendu sur une charge vide).");
+  const result = await api("/api/articles");
+  if (result.status === 200 && result.payload && result.payload.ok === true) {
+    console.log("OK: API joignable sur " + BASE_URL + " et jeton accepte (" + result.payload.count + " articles).");
     return;
+  }
+  // Serveur pas encore mis a jour (sans GET /api/articles) : ancienne verification.
+  if (result.status === 404 || result.status === 405) {
+    const legacy = await api("/api/articles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "", body_markdown: "" }),
+    });
+    if (legacy.status === 400 || legacy.status === 422) {
+      console.log("OK: API joignable sur " + BASE_URL + " et jeton accepte (serveur sans GET /api/articles : deployer la derniere version).");
+      return;
+    }
+    apiError(legacy, "Verification du jeton");
   }
   apiError(result, "Verification du jeton");
 }
 
+async function commandList() {
+  requireToken();
+  const result = await api("/api/articles");
+  if (result.status !== 200 || !result.payload || result.payload.ok !== true) apiError(result, "Liste");
+  console.log("OK: " + result.payload.count + " articles");
+  for (const a of result.payload.articles) {
+    const date = a.published_at ? a.published_at.slice(0, 10) : "----------";
+    console.log(
+      [a.status.padEnd(9), date, String(a.word_count || 0).padStart(5) + " mots", a.slug, "|", a.title].join("  "),
+    );
+  }
+}
+
+async function commandGet(options) {
+  requireToken();
+  if (!options.slug) fail("--slug est obligatoire", 2);
+  const result = await api("/api/articles/" + encodeURIComponent(options.slug));
+  if (result.status !== 200 || !result.payload || result.payload.ok !== true) apiError(result, "Lecture");
+  const a = result.payload.article;
+  console.log("OK: article " + JSON.stringify(a.title));
+  console.log("  statut   : " + a.status + (a.published_at ? " (" + a.published_at + ")" : ""));
+  console.log("  mots     : " + a.word_count);
+  console.log("  public   : " + a.public_url);
+  console.log("  apercu   : " + a.preview_url);
+  if (options.out) {
+    await writeFile(options.out, a.body_markdown, "utf8");
+    console.log("  markdown : " + options.out);
+  } else {
+    console.log("\n" + a.body_markdown);
+  }
+}
+
+// En-tete "cle: valeur" entre deux lignes "---", puis le corps Markdown.
+export function parseMarkdownArticle(text) {
+  const match = text.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) throw new Error("en-tete manquant : le fichier doit commencer par une ligne ---");
+  const article = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
+    const kv = line.match(/^([a-z_]+)\s*:\s*(.*)$/);
+    if (!kv) throw new Error("ligne d'en-tete invalide : " + line);
+    let value = kv[2].trim().replace(/^"(.*)"$/, "$1");
+    if (kv[1] === "tags") {
+      value = value.replace(/^\[|\]$/g, "").split(",").map((t) => t.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean);
+    }
+    if (value !== "") article[kv[1]] = value;
+  }
+  article.body_markdown = match[2].trim() + "\n";
+  return article;
+}
+
 async function commandArticle(options) {
-  if (!options.file) fail("--file est obligatoire (JSON de l'article)", 2);
+  if (!options.file) fail("--file est obligatoire (article.md ou article.json)", 2);
   let article;
   try {
-    article = JSON.parse(await readFile(options.file, "utf8"));
+    const raw = await readFile(options.file, "utf8");
+    article = options.file.endsWith(".md") ? parseMarkdownArticle(raw) : JSON.parse(raw);
   } catch (error) {
-    fail("lecture du JSON impossible (" + options.file + "): " + error.message, 2);
+    fail("lecture de l'article impossible (" + options.file + "): " + error.message, 2);
   }
   if (options.status) article.status = options.status;
   // Publier immédiatement : ne jamais laisser une ancienne date programmée
@@ -168,7 +275,8 @@ async function commandArticle(options) {
   console.log("  slug     : " + saved.slug);
   const published = saved.published_at ? " (publie le " + saved.published_at + ")" : "";
   console.log("  statut   : " + saved.status + published);
-  console.log("  public   : " + BASE_URL + "/blog/" + saved.slug);
+  console.log("  public   : " + (saved.public_url || BASE_URL + "/blog/" + saved.slug));
+  if (saved.preview_url && saved.status !== "published") console.log("  apercu   : " + saved.preview_url);
   console.log("  admin    : " + BASE_URL + "/admin/articles");
 }
 
@@ -207,10 +315,54 @@ async function commandDelete(options) {
   console.log("OK: article supprime (" + result.payload.deleted + ").");
 }
 
-const { command, options } = parseArgs(process.argv.slice(2));
-switch (command) {
+// Sauvegarde hors site du volume Fly (JSON + images) via GET /api/export.
+// Conserve les 12 archives les plus recentes.
+async function commandBackup(options) {
+  requireToken();
+  const dir = (options.dir || join(homedir(), "backups", "portfolio-hermann")).replace(/^~(?=\/|$)/, homedir());
+  let response;
+  try {
+    response = await fetch(BASE_URL + "/api/export", { headers: { Authorization: "Bearer " + TOKEN } });
+  } catch (error) {
+    fail("reseau injoignable (" + BASE_URL + "/api/export): " + error.message);
+  }
+  if (response.status !== 200) {
+    const raw = await response.text();
+    let payload = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      payload = null;
+    }
+    apiError({ status: response.status, payload, raw }, "Sauvegarde");
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.byteLength < 100) fail("archive vide ou tronquee (" + bytes.byteLength + " octets)");
+  await mkdir(dir, { recursive: true });
+  const name = "portfolio-data-" + new Date().toISOString().slice(0, 10) + ".tar.gz";
+  await writeFile(join(dir, name), bytes, { mode: 0o600 });
+  const archives = (await readdir(dir)).filter((f) => /^portfolio-data-.*\.tar\.gz$/.test(f)).sort();
+  for (const old of archives.slice(0, Math.max(0, archives.length - 12))) await rm(join(dir, old));
+  console.log("OK: sauvegarde " + join(dir, name) + " (" + Math.round(bytes.byteLength / 1024) + " Ko, " +
+    (response.headers.get("x-export-files") || "?") + " fichiers)");
+}
+
+const isMain = import.meta.url === "file://" + process.argv[1] || process.argv[1]?.endsWith("blog-publish.mjs");
+const { command, options } = isMain ? parseArgs(process.argv.slice(2)) : { command: null, options: {} };
+switch (isMain ? command : "__import__") {
+  case "__import__":
+    break;
   case "check":
     await commandCheck();
+    break;
+  case "list":
+    await commandList();
+    break;
+  case "get":
+    await commandGet(options);
+    break;
+  case "backup":
+    await commandBackup(options);
     break;
   case "article":
     await commandArticle(options);
@@ -222,5 +374,5 @@ switch (command) {
     await commandDelete(options);
     break;
   default:
-    fail("commandes: check | article | media | delete", 2);
+    fail("commandes: check | list | get | backup | article | media | delete", 2);
 }

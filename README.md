@@ -99,22 +99,49 @@ fly deploy --app portfolio-hermann
 
 Le build Docker exécute `mix deps.get`, `mix assets.deploy` (Tailwind + esbuild + digest) et
 `mix release`. Les secrets requis sont `SECRET_KEY_BASE`, `ADMIN_PASSWORD` et
-`BLOG_PUBLISH_TOKEN` (`fly secrets list`).
+`BLOG_PUBLISH_TOKEN` ; `FORMSUBMIT_ALIAS` est facultatif (`fly secrets list`).
 
 ## Automatisation du blog
 
-* Pour Claude Code, le dépôt est prêt : [CLAUDE.md](CLAUDE.md) donne le contexte et
-  [docs/claude-task.md](docs/claude-task.md) contient le prompt de la tâche récurrente.
-  Les wrappers `scripts/run-blog-task.ps1` et `scripts/run-blog-task.sh` lancent cette tâche
-  avec le jeton fourni par l'environnement, sans l'écrire dans le dépôt.
-* Une tâche planifiée rédige et programme trois articles par mois : voir le
-  [mode opératoire](docs/blog-automation-task.md), la [banque de sujets](docs/blog-topics.md)
-  et le [registre des publications](docs/blog-published.md).
-* Le client de publication s'utilise avec `node scripts/blog-publish.mjs check`, puis
-  `node scripts/blog-publish.mjs article --file article.json`. Avec `--status published`,
-  l'article est publié immédiatement (la date programmée obsolète est ignorée).
-* Le formulaire de contact achemine les messages avec FormSubmit vers `kekeligolo@gmail.com`.
-  Le premier envoi doit être confirmé depuis la boîte de réception du destinataire.
+Quatre tâches planifiées de l'app Claude rédigent, relisent, vérifient et
+entretiennent le blog (trois articles par mois, publiés les 8, 18 et 28). Point
+d'entrée : [CLAUDE.md](CLAUDE.md) ; procédure : [mode opératoire](docs/blog-automation-task.md) ;
+style : [guide de style](docs/blog-style.md).
+
+* Chaque article est versionné dans `content/blog/<slug>/article.md` et relu dans
+  une PR vers `develop` avant sa date de publication.
+* Le vécu raconté vient uniquement des [notes de vécu](docs/blog-facts/) remplies par Hermann.
+* Le rendu se vérifie avec un lien d'**aperçu privé** signé (14 jours, `noindex`),
+  donné par l'API et par le bouton « Aperçu privé » de `/admin/articles`.
+* Le jeton de publication est lu dans l'environnement ou dans
+  `~/.config/portfolio-hermann/blog.env` (permissions 600, hors du dépôt).
+* Client : `node scripts/blog-publish.mjs check | list | get | article | media | backup | delete`.
+
+## Référencement
+
+Chaque article expose sa description, ses balises Open Graph / Twitter, un lien
+canonique et un JSON-LD `BlogPosting`. Le site publie `/sitemap.xml` et le flux
+RSS `/blog/feed.xml` (articles publiés uniquement) ; `robots.txt` pointe vers le sitemap.
+
+## Sauvegardes
+
+`node scripts/blog-publish.mjs backup` télécharge une archive `.tar.gz` du volume
+(`GET /api/export` : JSON et images) dans `~/backups/portfolio-hermann/` et garde les
+12 plus récentes. La tâche de maintenance la lance chaque mois.
+
+## Sécurité
+
+* Connexion admin : `ADMIN_PASSWORD` obligatoire, comparaison en temps constant,
+  blocage 15 min après 5 échecs par IP (`fly-client-ip`).
+* Paramètres envoyés par le navigateur convertis par liste blanche, jamais par
+  `String.to_atom/1`.
+
+## Formulaire de contact
+
+Les messages passent par FormSubmit. Après la première confirmation, FormSubmit
+envoie un alias aléatoire : le définir avec
+`fly secrets set FORMSUBMIT_ALIAS=<alias> --app portfolio-hermann` pour ne plus
+exposer l'adresse Gmail dans le HTML. Sans alias, l'adresse sert de repli.
 
 ## Learn more
 

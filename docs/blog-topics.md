@@ -1,9 +1,12 @@
 # Banque de sujets du blog
 
-Reserve editoriale de la tache mensuelle. Chaque sujet est ancre dans une
-experience reelle de Hermann et evite le tutoriel generique. La tache prend le
-premier sujet `a traiter`, le redige, puis le passe a `traite` (avec le slug
-utilise) dans ce fichier et dans [le registre](blog-published.md).
+Réserve éditoriale des tâches de rédaction. Chaque sujet est ancré dans une
+expérience réelle de Hermann et évite le tutoriel générique. La tâche prend le
+premier sujet `a traiter` de l'ordre conseillé, lit ses
+[notes de vécu](blog-facts/) (`blog-facts/<ID>.md`), le rédige, puis le passe à
+`traite` (avec le slug utilisé) dans ce fichier et dans
+[le registre](blog-published.md). La tâche de maintenance met à jour les notes
+de veille et réalimente la banque.
 
 Colonnes : `Statut` = a traiter | en cours | traite. `Difficulte` = effort de
 redaction et de verification (1 = rapide, 5 = lourd).

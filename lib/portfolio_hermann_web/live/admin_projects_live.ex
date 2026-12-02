@@ -151,7 +151,7 @@ defmodule PortfolioHermannWeb.AdminProjectsLive do
 
   @impl true
   def handle_event("toggle_view", %{"view" => view}, socket) do
-    {:noreply, assign(socket, :view_mode, String.to_atom(view))}
+    {:noreply, assign(socket, :view_mode, if(view == "grid", do: :grid, else: :list))}
   end
 
   @impl true

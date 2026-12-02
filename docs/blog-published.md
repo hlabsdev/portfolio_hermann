@@ -1,8 +1,9 @@
 # Registre des articles de blog
 
-Tenue par la tache mensuelle de publication. Une ligne par article envoye a
-l'API, dans l'ordre chronologique inverse (le plus recent en haut). Ne jamais
-reutiliser un slug present ici.
+Copie lisible, tenue par la tâche de rédaction. La source de vérité est l'API
+(`node scripts/blog-publish.mjs list`) ; la maintenance mensuelle signale les
+écarts. Une ligne par article, le plus récent en haut. Ne jamais réutiliser un
+slug présent ici.
 
 | Date d'envoi | Titre | Slug | Statut | Publication | Sujet de la banque cloture |
 | --- | --- | --- | --- | --- | --- |

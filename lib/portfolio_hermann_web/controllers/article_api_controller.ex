@@ -2,6 +2,46 @@ defmodule PortfolioHermannWeb.ArticleApiController do
   use PortfolioHermannWeb, :controller
 
   alias PortfolioHermann.Articles
+  alias PortfolioHermannWeb.{ArticlePreview, Seo}
+
+  @doc """
+  Liste tous les articles (brouillons et programmés compris), du plus récent au
+  plus ancien, sans le corps. Source de vérité pour éviter les doublons.
+  """
+  def index(conn, _params) do
+    case authorize(conn) do
+      :ok ->
+        articles =
+          Articles.list()
+          |> Enum.sort_by(&(&1["published_at"] || &1["created_at"] || ""), :desc)
+          |> Enum.map(&article_response/1)
+
+        json(conn, %{ok: true, count: length(articles), articles: articles})
+
+      {:error, reason} ->
+        auth_error(conn, reason)
+    end
+  end
+
+  @doc "Renvoie un article complet (corps Markdown compris) et son lien d'aperçu."
+  def show(conn, %{"slug" => slug}) do
+    with :ok <- authorize(conn),
+         %{} = article <- Articles.get_by_slug(slug) do
+      json(conn, %{
+        ok: true,
+        article: article_response(article) |> Map.put("body_markdown", article["body"])
+      })
+    else
+      nil -> send_error(conn, 404, "not_found", "No article with this slug")
+      {:error, reason} -> auth_error(conn, reason)
+    end
+  end
+
+  defp auth_error(conn, :unauthorized),
+    do: send_error(conn, 401, "unauthorized", "Invalid bearer token")
+
+  defp auth_error(conn, :token_not_configured),
+    do: send_error(conn, 503, "not_configured", "Publishing API is not configured")
 
   def upsert(conn, params) do
     with :ok <- authorize(conn),
@@ -165,7 +205,15 @@ defmodule PortfolioHermannWeb.ArticleApiController do
       "updated_at"
     ])
     |> Map.put("status", Articles.status(article))
+    |> Map.put("public_url", Seo.article_url(article))
+    |> Map.put("preview_url", ArticlePreview.url(article))
+    |> Map.put("word_count", word_count(article["body"]))
   end
+
+  defp word_count(body) when is_binary(body),
+    do: body |> String.split(~r/\s+/, trim: true) |> length()
+
+  defp word_count(_), do: 0
 
   defp normalize_tags(tags) when is_list(tags),
     do:
@@ -180,7 +228,8 @@ defmodule PortfolioHermannWeb.ArticleApiController do
 
   defp normalize_tags(_), do: []
 
-  defp authorize(conn) do
+  @doc false
+  def authorize(conn) do
     case {System.fetch_env("BLOG_PUBLISH_TOKEN"), get_req_header(conn, "authorization")} do
       {{:ok, expected}, ["Bearer " <> token]} when expected != "" ->
         if Plug.Crypto.secure_compare(expected, token), do: :ok, else: {:error, :unauthorized}
