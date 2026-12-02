@@ -22,14 +22,10 @@ defmodule PortfolioHermannWeb.Endpoint do
   plug Plug.Static,
     at: "/",
     from: :portfolio_hermann,
-    gzip: false,
+    # phx.digest génère les .gz à côté des assets : les servir directement
+    # évite de gzipper à la volée (CPU) et réduit la bande passante.
+    gzip: true,
     only: PortfolioHermannWeb.static_paths()
-
-  # Serve uploaded files
-  plug Plug.Static,
-    at: "/uploads",
-    from: Path.expand("./priv/static/uploads"),
-    gzip: false
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
