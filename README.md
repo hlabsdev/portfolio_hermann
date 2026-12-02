@@ -115,7 +115,7 @@ style : [guide de style](docs/blog-style.md).
   donné par l'API et par le bouton « Aperçu privé » de `/admin/articles`.
 * Le jeton de publication est lu dans l'environnement ou dans
   `~/.config/portfolio-hermann/blog.env` (permissions 600, hors du dépôt).
-* Client : `node scripts/blog-publish.mjs check | list | get | article | media | backup | delete`.
+* Client : `node scripts/blog-publish.mjs check | list | get | pull | article | media | backup | delete`.
 
 ## Référencement
 

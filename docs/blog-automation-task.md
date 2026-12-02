@@ -81,6 +81,7 @@ dans ce fichier, puis il est renvoyé à l'API avec le même slug.
 node scripts/blog-publish.mjs check                       # OK attendu, sinon arrêt
 node scripts/blog-publish.mjs list                        # tous les articles, programmés compris
 node scripts/blog-publish.mjs get --slug <slug>           # corps, aperçu privé
+node scripts/blog-publish.mjs pull --slug <slug> | --all  # source dans content/blog/<slug>/article.md
 node scripts/blog-publish.mjs media --file <img> --alt "<texte>"
 node scripts/blog-publish.mjs article --file content/blog/<slug>/article.md --dry-run
 node scripts/blog-publish.mjs article --file content/blog/<slug>/article.md

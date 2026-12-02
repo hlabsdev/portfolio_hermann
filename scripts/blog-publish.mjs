@@ -11,6 +11,7 @@
  *   node scripts/blog-publish.mjs check
  *   node scripts/blog-publish.mjs list
  *   node scripts/blog-publish.mjs get --slug mon-slug [--out article.md]
+ *   node scripts/blog-publish.mjs pull --slug mon-slug | --all   (ecrit content/blog/<slug>/article.md)
  *   node scripts/blog-publish.mjs backup [--dir ~/backups/portfolio-hermann]
  *   node scripts/blog-publish.mjs article --file article.md|article.json [--status draft|scheduled|published] [--dry-run]
  *
@@ -79,8 +80,8 @@ function parseArgs(argv) {
     const arg = rest[i];
     if (!arg.startsWith("--")) fail("argument inattendu: " + arg, 2);
     const key = arg.slice(2);
-    if (key === "dry-run") {
-      options["dry-run"] = true;
+    if (key === "dry-run" || key === "all" || key === "force") {
+      options[key] = true;
     } else {
       const value = rest[i + 1];
       if (value === undefined || value.startsWith("--")) fail("valeur manquante pour " + arg, 2);
@@ -315,6 +316,53 @@ async function commandDelete(options) {
   console.log("OK: article supprime (" + result.payload.deleted + ").");
 }
 
+// Rapatrie un article publie (ou tous) dans content/blog/<slug>/article.md,
+// au format attendu par la commande article. N'ecrase pas un fichier existant
+// sans --force.
+export function toMarkdownArticle(a) {
+  const header = [
+    "---",
+    "title: " + a.title,
+    "slug: " + a.slug,
+    "summary: " + (a.summary || ""),
+    "tags: " + (a.tags || []).join(", "),
+    a.cover_url ? "cover_url: " + a.cover_url : null,
+    "status: " + a.status,
+    a.published_at ? "published_at: " + a.published_at : null,
+    "---",
+    "",
+  ].filter((line) => line !== null);
+  return header.join("\n") + a.body_markdown.trim() + "\n";
+}
+
+async function commandPull(options) {
+  requireToken();
+  let slugs;
+  if (options.all) {
+    const result = await api("/api/articles");
+    if (result.status !== 200 || !result.payload || result.payload.ok !== true) apiError(result, "Liste");
+    slugs = result.payload.articles.map((a) => a.slug);
+  } else if (options.slug) {
+    slugs = [options.slug];
+  } else {
+    fail("--slug <slug> ou --all est obligatoire", 2);
+  }
+  for (const slug of slugs) {
+    const result = await api("/api/articles/" + encodeURIComponent(slug));
+    if (result.status !== 200 || !result.payload || result.payload.ok !== true) apiError(result, "Lecture " + slug);
+    const dir = join("content", "blog", slug);
+    const file = join(dir, "article.md");
+    await mkdir(dir, { recursive: true });
+    try {
+      await writeFile(file, toMarkdownArticle(result.payload.article), { flag: options.force ? "w" : "wx" });
+      console.log("OK: " + file);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      console.log("IGNORE: " + file + " existe deja (--force pour ecraser)");
+    }
+  }
+}
+
 // Sauvegarde hors site du volume Fly (JSON + images) via GET /api/export.
 // Conserve les 12 archives les plus recentes.
 async function commandBackup(options) {
@@ -361,6 +409,9 @@ switch (isMain ? command : "__import__") {
   case "get":
     await commandGet(options);
     break;
+  case "pull":
+    await commandPull(options);
+    break;
   case "backup":
     await commandBackup(options);
     break;
@@ -374,5 +425,5 @@ switch (isMain ? command : "__import__") {
     await commandDelete(options);
     break;
   default:
-    fail("commandes: check | list | get | backup | article | media | delete", 2);
+    fail("commandes: check | list | get | pull | backup | article | media | delete", 2);
 }
