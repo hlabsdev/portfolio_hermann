@@ -1,13 +1,48 @@
 <!DOCTYPE html>
 <html lang="fr" class="[scrollbar-gutter:stable]">
   <head>
+    <% meta = PortfolioHermannWeb.Seo.meta(assigns[:meta]) %>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Portfolio de Komi Kekeli Hermann GOLO, ingénieur logiciel, DevOps et Lead Developer basé à Lomé. Projets, expertise et parcours." />
+    <meta name="description" content={meta.description} />
     <meta name="theme-color" content="#0f172a" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Komi Kekeli Hermann GOLO · Portfolio" />
-    <meta property="og:description" content="Ingénierie logicielle, DevOps et delivery de produits numériques." />
+    <%= if meta.noindex do %>
+      <meta name="robots" content="noindex, nofollow" />
+    <% end %>
+    <%= if meta.canonical do %>
+      <link rel="canonical" href={meta.canonical} />
+      <meta property="og:url" content={meta.canonical} />
+    <% end %>
+    <meta property="og:site_name" content={PortfolioHermannWeb.Seo.site_name()} />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:type" content={meta.og_type} />
+    <meta property="og:title" content={meta.og_title} />
+    <meta property="og:description" content={meta.og_description} />
+    <%= if meta.image do %>
+      <meta property="og:image" content={meta.image} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:image" content={meta.image} />
+    <% else %>
+      <meta name="twitter:card" content="summary" />
+    <% end %>
+    <meta name="twitter:title" content={meta.og_title} />
+    <meta name="twitter:description" content={meta.og_description} />
+    <%= if meta[:published_at] do %>
+      <meta property="article:published_time" content={meta.published_at} />
+      <meta property="article:author" content={PortfolioHermannWeb.Seo.author()} />
+      <%= for tag <- meta[:tags] || [] do %>
+        <meta property="article:tag" content={tag} />
+      <% end %>
+    <% end %>
+    <%= if meta[:updated_at] do %>
+      <meta property="article:modified_time" content={meta.updated_at} />
+    <% end %>
+    <link rel="alternate" type="application/rss+xml" title="Articles · Hermann GOLO" href={~p"/blog/feed.xml"} />
+    <%= if meta.json_ld do %>
+      <script type="application/ld+json">
+        <%= Phoenix.HTML.raw(PortfolioHermannWeb.Seo.encode_json_ld(meta.json_ld)) %>
+      </script>
+    <% end %>
     <meta name="csrf-token" content={get_csrf_token()} />
     <.live_title default="Hermann GOLO | Portfolio" suffix=" · Hermann GOLO">
       {assigns[:page_title]}

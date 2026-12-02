@@ -2,41 +2,55 @@ defmodule PortfolioHermannWeb.BlogLive do
   use PortfolioHermannWeb, :live_view
 
   alias PortfolioHermann.Articles
-  alias PortfolioHermannWeb.Helpers
+  alias PortfolioHermannWeb.{ArticlePreview, Helpers, Seo}
 
   @impl true
-  def mount(params, _session, socket) do
-    case params["slug"] && Articles.get_by_slug(params["slug"]) do
-      %{"published" => true} = article ->
-        if Articles.publication_due?(article["published_at"]) do
-          {:ok,
-           socket
-           |> assign(:page_title, article["title"])
-           |> assign(:article, article)
-           |> assign(:article_html, Helpers.md_to_html(article["body"]))
-           |> assign(:articles, [])}
-        else
-          {:ok, not_available(socket)}
-        end
+  def mount(%{"slug" => slug} = params, _session, socket) do
+    article = Articles.get_by_slug(slug)
 
-      nil ->
-        {:ok,
-         socket
-         |> assign(:page_title, "Articles")
-         |> assign(:article, nil)
-         |> assign(:article_html, nil)
-         |> assign(:articles, Articles.list_published())}
+    cond do
+      is_nil(article) ->
+        {:ok, not_available(socket)}
 
-      _draft_or_missing ->
+      Articles.status(article) == "published" ->
+        {:ok, show_article(socket, article, false)}
+
+      ArticlePreview.valid?(article, params["preview"]) ->
+        {:ok, show_article(socket, article, true)}
+
+      true ->
         {:ok, not_available(socket)}
     end
+  end
+
+  def mount(_params, _session, socket) do
+    {:ok,
+     socket
+     |> assign(:page_title, "Articles")
+     |> assign(:meta, Seo.blog_index_meta())
+     |> assign(:article, nil)
+     |> assign(:article_html, nil)
+     |> assign(:preview, false)
+     |> assign(:articles, Articles.list_published())}
+  end
+
+  defp show_article(socket, article, preview?) do
+    socket
+    |> assign(:page_title, article["title"])
+    |> assign(:meta, Seo.article_meta(article, preview?))
+    |> assign(:article, article)
+    |> assign(:article_html, Helpers.md_to_html(article["body"]))
+    |> assign(:preview, preview?)
+    |> assign(:articles, [])
   end
 
   defp not_available(socket) do
     socket
     |> assign(:page_title, "Article introuvable")
+    |> assign(:meta, %{noindex: true})
     |> assign(:article, nil)
     |> assign(:article_html, nil)
+    |> assign(:preview, false)
     |> assign(:articles, [])
     |> put_flash(:error, "Cet article n’existe pas ou n’est pas encore publié.")
   end
@@ -47,6 +61,11 @@ defmodule PortfolioHermannWeb.BlogLive do
     <main class="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-24">
       <%= if @article do %>
         <article class="mx-auto max-w-3xl">
+          <%= if @preview do %>
+            <p class="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+              Aperçu privé : cet article est <%= if Articles.status(@article) == "draft", do: "un brouillon", else: "programmé pour le #{format_date(@article["published_at"])}" %>. Il n’est pas encore visible publiquement.
+            </p>
+          <% end %>
           <.link href={~p"/blog"} class="text-sm font-semibold text-orange-800 hover:text-orange-600 dark:text-orange-300">← Tous les articles</.link>
           <%= if @article["cover_url"] do %>
             <img src={@article["cover_url"]} alt={@article["title"]} class="mt-8 max-h-[28rem] w-full rounded-2xl object-cover" />

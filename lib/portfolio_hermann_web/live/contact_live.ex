@@ -1,6 +1,9 @@
 defmodule PortfolioHermannWeb.ContactLive do
   use PortfolioHermannWeb, :live_view
 
+  # FormSubmit accepte un alias aléatoire (reçu par courriel après la première
+  # confirmation) à la place de l'adresse : définir FORMSUBMIT_ALIAS évite
+  # d'exposer l'adresse Gmail dans le HTML. Repli sur l'adresse sinon.
   @contact_address "kekeligolo@gmail.com"
 
   @impl true
@@ -10,8 +13,15 @@ defmodule PortfolioHermannWeb.ContactLive do
     {:ok,
      socket
      |> assign(:page_title, "Me contacter")
-     |> assign(:contact_action, "https://formsubmit.co/#{@contact_address}")
+     |> assign(:contact_action, "https://formsubmit.co/#{formsubmit_target()}")
      |> assign(:thanks_url, "https://#{host}/contact/merci")}
+  end
+
+  defp formsubmit_target do
+    case System.get_env("FORMSUBMIT_ALIAS") do
+      alias_id when is_binary(alias_id) and alias_id != "" -> alias_id
+      _ -> @contact_address
+    end
   end
 
   @impl true

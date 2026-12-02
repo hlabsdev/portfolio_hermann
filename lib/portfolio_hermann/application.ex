@@ -13,6 +13,7 @@ defmodule PortfolioHermann.Application do
       {Phoenix.PubSub, name: PortfolioHermann.PubSub},
       # Start the Finch HTTP client for sending emails
       {Finch, name: PortfolioHermann.Finch},
+      PortfolioHermannWeb.LoginThrottle,
       # Start a worker by calling: PortfolioHermann.Worker.start_link(arg)
       # {PortfolioHermann.Worker, arg},
       # Start to serve requests, typically the last entry

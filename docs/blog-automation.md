@@ -7,7 +7,7 @@ l’interface d’administration.
 
 ## Authentification
 
-Chaque appel d’écriture doit envoyer :
+Chaque appel (lecture comme écriture) doit envoyer :
 
 ```http
 Authorization: Bearer <BLOG_PUBLISH_TOKEN>
@@ -15,12 +15,37 @@ Authorization: Bearer <BLOG_PUBLISH_TOKEN>
 
 Génère un jeton aléatoire long, configure-le comme secret Fly sous
 `BLOG_PUBLISH_TOKEN`, puis enregistre exactement le même jeton dans le coffre de
-secrets de la tâche Claude ou DeepSeek Harness. Ne le mets ni dans le dépôt, ni
+la machine des tâches, dans `~/.config/portfolio-hermann/blog.env`
+(`BLOG_PUBLISH_TOKEN=<jeton>`, permissions 600). Ne le mets ni dans le dépôt, ni
 dans le contenu d’un article, ni dans les journaux de la tâche. Pour le changer,
-remplace le secret Fly et celui de la tâche ensemble.
+remplace le secret Fly et le fichier local ensemble.
 
-Tant que `BLOG_PUBLISH_TOKEN` n’est pas configuré, les endpoints d’écriture
-répondent `503`. Un jeton absent ou incorrect reçoit `401`.
+Tant que `BLOG_PUBLISH_TOKEN` n’est pas configuré, les endpoints répondent
+`503`. Un jeton absent ou incorrect reçoit `401`.
+
+## Lire les articles
+
+* `GET /api/articles` : tous les articles, brouillons et programmés compris,
+  sans le corps. Chaque entrée contient `status`, `published_at`, `word_count`,
+  `public_url` et `preview_url`. C’est la source de vérité pour éviter les
+  doublons.
+* `GET /api/articles/<slug>` : l’article complet avec `body_markdown`. `404
+  not_found` si le slug n’existe pas.
+
+## Aperçu privé
+
+Chaque réponse d’article contient `preview_url` : un lien signé, valable 14
+jours, qui affiche un brouillon ou un article programmé avec un bandeau
+« Aperçu privé » et une balise `noindex`. Il n’apparaît ni dans la liste, ni
+dans le sitemap, ni dans le flux RSS. **C’est le seul moyen de vérifier le rendu
+avant publication** : ne jamais publier temporairement un article pour le
+contrôler.
+
+## Exporter les données
+
+`GET /api/export` renvoie une archive `.tar.gz` du répertoire de données (tous
+les JSON et `uploads/`). L’en-tête `x-export-files` donne le nombre de fichiers.
+Le client l’utilise via `node scripts/blog-publish.mjs backup`.
 
 ## Créer, mettre à jour ou programmer un article
 

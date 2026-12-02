@@ -1,149 +1,202 @@
-# Tache automatisee : trois articles de blog par mois
+# Mode opératoire du blog automatisé
 
-Ce document est le mode operatoire de la tache recurrente creee dans DeepSeek
-Harness (voir aussi [l'API de publication](blog-automation.md)). La tache suit ce
-fichier : si une regle doit changer, modifier ce document, pas le prompt de la
-tache.
+**Source unique des règles de procédure.** Les prompts des tâches planifiées
+(dossier [tasks/](tasks/)) renvoient ici ; pour changer une règle, modifier ce
+fichier, pas les prompts. Le style et la grille de relecture sont dans
+[blog-style.md](blog-style.md), l'API dans [blog-automation.md](blog-automation.md).
 
-## Objet et cadence
+## 1. Vue d'ensemble
 
-* Objet : rediger, illustrer et publier un article de blog technique en francais
-  sur le portfolio, a partir des competences reelles de Hermann et de recherches
-  en ligne a jour.
-* Cadence : trois executions par mois, les 1er, 11 et 21 a 09:00 (Africa/Lome).
-  Chaque article est programme a J+7, donc publie le 8, le 18 et le 28.
-* Session : session d'automatisation dediee (cible `new_once`), qui conserve son
-  contexte d'une execution a l'autre.
-* Resultat attendu : un article envoye avec `status: "scheduled"` et une date de
-  publication a J+7, ce qui laisse une semaine de relecture avant mise en ligne.
-  Pour publier immediatement, remplacer `scheduled` par `published` a l'etape 6.
-* Execution par Claude Code : lire [CLAUDE.md](../CLAUDE.md), executer le prompt de
-  [docs/claude-task.md](claude-task.md) ; les wrappers `scripts/run-blog-task.ps1` et
-  `scripts/run-blog-task.sh` gerent le lancement planifie.
+Quatre tâches planifiées dans l'app Claude (onglet Code), heure locale
+Africa/Lome (= UTC) :
 
-## Prerequis
+| Tâche | Quand | Fait | Ne fait jamais |
+| --- | --- | --- | --- |
+| [Rédaction](tasks/redaction.md) | 1er, 11, 21 à 09:00 | rédige, illustre, programme à J+7, ouvre une PR | publier immédiatement |
+| [Relecture](tasks/relecture.md) | 6, 16, 26 à 09:00 | relit à froid avec la grille, intègre les commentaires de PR, renvoie l'article | changer le slug ou avancer la date |
+| [Jour de publication](tasks/jour-publication.md) | 8, 18, 28 à 10:00 | vérifie la page en ligne, SEO, RSS ; livre les posts sociaux | poster sur les réseaux, fusionner la PR |
+| [Maintenance](tasks/maintenance.md) | 3 de chaque mois à 09:00 | sauvegarde, liens morts, veille, banque de sujets, notes de vécu à remplir | supprimer un article |
 
-1. Secret Fly `BLOG_PUBLISH_TOKEN` configure :
-   `fly secrets set BLOG_PUBLISH_TOKEN=<jeton> --app portfolio-hermann`
-2. Le meme jeton enregistre dans le coffre de secrets de la session de tache.
-3. Verification avant toute redaction : `node scripts/blog-publish.mjs check`
-   * `OK` : l'API repond et le jeton est accepte.
-   * `HTTP 503 [not_configured]` : le secret Fly manque ; arreter la tache et
-     le signaler, ne rien publier.
-   * `HTTP 401 [unauthorized]` : le jeton de la session ne correspond pas au
-     secret Fly ; arreter et le signaler.
-4. Le jeton ne doit apparaitre ni dans un article, ni dans un fichier du depot,
-   ni dans un journal de la tache.
+Les articles sont publiés les 8, 18 et 28. Hermann a donc six jours pour
+relire la PR, et la relecture automatique passe deux jours avant la mise en
+ligne.
 
-## Etapes de chaque execution
+Ce que fait Hermann :
 
-### 1. Verifier l'environnement et l'historique
+* remplir les [notes de vécu](blog-facts/) des prochains sujets ;
+* commenter la PR de l'article (corrections, réponses aux `[À CONFIRMER]`) ;
+* fusionner la PR après publication ;
+* poster les versions sociales le jour J.
 
-* Executer `node scripts/blog-publish.mjs check`.
-* Lire [le registre des articles publies](blog-published.md) : ne jamais reprendre
-  un slug deja utilise.
-* Verifier sur `https://portfolio-hermann.fly.dev/blog` que le sujet choisi ne
-  figure pas deja en ligne.
+## 2. Prérequis
 
-### 2. Choisir le sujet
+1. Secret Fly `BLOG_PUBLISH_TOKEN` configuré :
+   `fly secrets set BLOG_PUBLISH_TOKEN=<jeton> --app portfolio-hermann`.
+2. Le même jeton sur la machine qui exécute les tâches, dans le fichier privé
+   `~/.config/portfolio-hermann/blog.env` (permissions 600), sous la forme
+   `BLOG_PUBLISH_TOKEN=<jeton>`. La variable d'environnement du même nom, si
+   elle existe, est prioritaire. Le jeton n'apparaît jamais dans le dépôt, un
+   article, un fichier social, une PR ou un rapport.
+3. `gh` authentifié sur le compte propriétaire du dépôt (`gh auth status`).
+4. Node.js 18+ et Python 3 avec Pillow.
+5. L'app Claude ouverte : une tâche manquée s'exécute à la réouverture.
 
-* Suivre l'ordre de publication conseille de [la banque de sujets](blog-topics.md)
-  et prendre le premier sujet `a traiter` qui n'a pas encore de slug dans le registre.
-* Si l'actualite rend un sujet obsolete, en choisir un autre et le noter dans le
-  registre.
-* Interdit : tutoriel generique sans experience personnelle, sujet deja traite,
-  contenu qui expose un client sans accord (anonymiser, retirer les chiffres
-  internes, ne jamais publier de donnees personnelles ou de secrets).
+## 3. Espace de travail Git
 
-### 3. Rechercher et verifier
+Les tâches ne touchent jamais au checkout de travail de Hermann. Elles
+utilisent un worktree dédié, à côté du dépôt :
 
-* Faire 2 a 4 recherches en ligne (sources 2025-2026 prioritaires) pour verifier
-  les faits techniques, les versions et les pratiques actuelles.
-* Toute affirmation externe doit etre sourcee par un lien dans l'article ou
-  retiree. Ne pas inventer d'URL, de chiffre ou de citation.
+```sh
+REPO=/home/hermann/work/ventures/portfolio/portfolio_hermann
+WT=/home/hermann/work/ventures/portfolio/portfolio_hermann-blog
+git -C "$REPO" fetch origin
+[ -d "$WT" ] || git -C "$REPO" worktree add --detach "$WT" origin/develop
+cd "$WT"
+```
 
-### 4. Rediger l'article
+* Une branche par article : `blog/<slug>`, créée depuis `origin/develop`.
+* Une PR par article, vers `develop`, titre `Blog : <titre>`.
+* La maintenance travaille sur `chore/blog-maintenance-AAAA-MM`.
+* Une tâche ne fusionne jamais, ne force jamais un push, ne supprime jamais une
+  branche distante.
+* Si le worktree a des modifications non commitées d'une exécution précédente,
+  ne rien écraser : les signaler dans le rapport et s'arrêter.
 
-* Francais, 1 200 a 1 800 mots, ton retour d'experience, a la premiere personne.
-* Structure : accroche concrete (probleme et contexte), 5 a 8 sections H2,
-  extraits de code ou tableau si utile, encadre "ce que j'en retiens", conclusion
-  avec limites de l'approche.
-* Markdown uniquement, rendu par le site en GitHub Flavored Markdown (GFM).
-  Structures supportees :
-  * titres (`#` a `######`), paragraphes, **gras**, *italique*, ~~texte barre~~ ;
-  * listes a puces (`-`), listes numerotees (`1.`), listes de taches
-    (`- [x]` / `- [ ]`, affichees avec une case a cocher) ;
-  * tableaux GFM avec ligne d'en-tete (`| Colonne | ... |` + `| --- |`),
-    rendus avec en-tetes et bordures et defilant horizontalement sur mobile :
-    preferer un tableau a une liste des qu'il y a plusieurs colonnes ;
-  * citations (`>`), y compris les encadres GitHub (`> [!NOTE]`,
-    `> [!TIP]`, `> [!WARNING]`), blocs de code clotures par des backticks avec
-    langue (` ```elixir `), code inline, traits de separation (`---`) ;
-  * liens, liens automatiques (une URL en clair devient un lien), images,
-    notes de bas de page (`[^1]` + `[^1]: ...`), emoticones `:smile:`.
-  Le HTML brut (balises `<script>`, `<div>`, `onerror=`...) n'est pas rendu : le
-  site l'ignore (il est remplace par un commentaire invisible dans la page). Ne
-  pas s'en servir pour mettre en forme, utiliser les structures Markdown
-  ci-dessus. Ces structures sont couvertes par
-  `test/portfolio_hermann_web/markdown_test.exs`.
-* Eviter les superlatifs creux ; assumer les contraintes (budget, equipement,
-  connectivite, delais).
-* Ecrire l'article dans `tmp/blog/<slug>/article.json` avec les champs
-  `title`, `slug` (stable, kebab-case, court), `summary` (1 a 2 phrases),
-  `tags` (2 a 4), `status`, `published_at`, `body_markdown`.
+## 4. Fichiers d'un article
 
-### 5. Illustrer
+```
+content/blog/<slug>/
+  article.md      # en-tête (title, slug, summary, tags, cover_url, status, published_at) + corps
+  cover.webp      # couverture générée
+  fig-*.webp      # figures du corps
+docs/social/<slug>.md
+```
 
-* Image de couverture recommandee : schema d'architecture ou graphique
-  original, genere avec Python/Pillow (voir `scripts/blog_images.py` pour les
-  primitives et le style : fond slate tres fonce, accent orange, cartes arrondies).
-  Format WebP, moins de 8 Mo. Au moins une figure dans le corps en plus de la couverture.
-* Ne jamais fabriquer une fausse capture d'ecran ni publier un ecran client
-  identifiable.
-* Televerser avec `node scripts/blog-publish.mjs media --file <image> --alt "<texte alternatif>"`,
-  puis reprendre l'URL `/article-media/...` renvoyee dans `cover_url` et dans le corps.
+`article.md` est la source de vérité relue dans la PR. Toute correction se fait
+dans ce fichier, puis il est renvoyé à l'API avec le même slug.
 
-### 6. Publier
+## 5. Commandes
 
-* Relire `article.json` puis :
-  `node scripts/blog-publish.mjs article --file tmp/blog/<slug>/article.json`
-* Ajouter `--status published` pour publier tout de suite, ou laisser
-  `scheduled` (J+7) pour la relecture.
-* Ne considerer l'etape terminee que si la sortie contient `OK: article`.
-* Verifier ensuite la page publique (`https://portfolio-hermann.fly.dev/blog/<slug>`) :
-  code 200, balises de tableau si l'article en contient, listes et liens rendus,
-  aucun paragraphe commencant par un tube (`|`). Corriger et republier si besoin.
-* En cas d'erreur, appliquer la section "Erreurs" et ne pas boucler.
+```sh
+node scripts/blog-publish.mjs check                       # OK attendu, sinon arrêt
+node scripts/blog-publish.mjs list                        # tous les articles, programmés compris
+node scripts/blog-publish.mjs get --slug <slug>           # corps, aperçu privé
+node scripts/blog-publish.mjs pull --slug <slug> | --all  # source dans content/blog/<slug>/article.md
+node scripts/blog-publish.mjs media --file <img> --alt "<texte>"
+node scripts/blog-publish.mjs article --file content/blog/<slug>/article.md --dry-run
+node scripts/blog-publish.mjs article --file content/blog/<slug>/article.md
+node scripts/blog-publish.mjs backup                      # archive du volume Fly
+```
 
-### 7. Journaliser et rapporter
+Un envoi n'est réussi que si la sortie contient `OK: article`. La sortie donne
+l'URL d'**aperçu privé** des brouillons et articles programmés : c'est elle qui
+sert à vérifier le rendu. **Ne plus jamais publier temporairement un article
+pour le vérifier.**
 
-* Ajouter une ligne dans [le registre](blog-published.md) : date, titre, slug,
-  statut, URL, sujet de la banque cloture.
-* Ecrire les versions sociales dans `docs/social/<slug>.md` : un post X court
-  (moins de 280 caracteres) avec le lien public, un fil X de 3 posts, et un post
-  LinkedIn de 900 a 1 300 caracteres avec le lien et 3 a 5 enseignements.
-* Message final : titre, slug, URL publique, date de publication programmee,
-  statut, resume en 3 phrases, la liste des sources verifiees et les chemins des
-  versions sociales.
+## 6. Rédaction (détail)
 
-## Erreurs
+1. **Accès** : `check`. Sur `503 not_configured`, `401 unauthorized` ou jeton
+   introuvable : ne rien rédiger, rapport, fin.
+2. **Doublons** : `list` est la source de vérité (le registre
+   [blog-published.md](blog-published.md) n'en est qu'une copie lisible).
+   Aucun slug ni sujet déjà présent. Vérifier aussi qu'aucune PR `blog/*` n'est
+   ouverte pour le même sujet (`gh pr list --state open --search "head:blog/"`).
+3. **Sujet** : premier sujet `a traiter` dans l'ordre conseillé de
+   [blog-topics.md](blog-topics.md). Si l'actualité le rend obsolète, prendre
+   le suivant et le noter.
+4. **Vécu** : lire `docs/blog-facts/<ID>.md`. Appliquer la section 3 du guide
+   de style. Sans notes remplies, pas de scène vécue inventée.
+5. **Recherche** : 2 à 4 recherches, sources 2025-2026 prioritaires, relire les
+   notes de veille de la banque de sujets.
+6. **Écriture** : `content/blog/<slug>/article.md`, selon le guide de style.
+   `status: scheduled`, `published_at` = J+7 à `09:00:00Z`.
+   S'il reste un `[À CONFIRMER : …]`, mettre `status: draft` : l'article ne
+   sera pas publié tant que Hermann n'a pas répondu dans la PR.
+7. **Code** : exécuter ou compiler les extraits quand c'est possible.
+8. **Illustrations** : `scripts/blog_images.py` (fond slate très foncé, accent
+   orange, WebP < 8 Mo), couverture + au moins une figure. Téléverser, reporter
+   les URL `/article-media/...` dans l'en-tête et le corps.
+9. **Auto-relecture** : appliquer la grille (section 11 du guide de style),
+   corriger.
+10. **Envoi** : `--dry-run`, puis envoi réel.
+11. **Vérification** : ouvrir l'URL d'aperçu privé ; contrôler HTTP 200,
+    `<table>` si l'article a des tableaux, listes, liens, images, blocs de code,
+    aucun paragraphe commençant par `|`. Corriger et renvoyer si besoin.
+12. **Registre et banque** : ligne en tête de `blog-published.md`, sujet passé à
+    `traite (<slug>, JJ/MM/AAAA)` dans `blog-topics.md`.
+13. **Social** : `docs/social/<slug>.md` (section 10 du guide de style).
+14. **PR** : commit sur `blog/<slug>`, push, PR vers `develop` avec le corps
+    décrit en section 9.
 
-| Reponse | Cause probable | Action |
+## 7. Relecture à J+5 (détail)
+
+1. `check`, puis trouver l'article programmé dans les 3 prochains jours
+   (`list`) et sa PR ouverte.
+2. Lire **tous** les commentaires de la PR (`gh pr view <n> --comments` et
+   `gh api repos/{owner}/{repo}/pulls/<n>/comments` pour les commentaires de
+   ligne). Les commentaires de Hermann sont des corrections à appliquer, sauf
+   s'ils contredisent le guide de confidentialité.
+3. Relire `article.md` à froid avec la grille complète. Vérifier chaque lien
+   externe (HTTP 200 ou redirection valide).
+4. Appliquer les corrections dans `article.md`, commit, push, renvoyer à l'API
+   avec **le même slug et la même date**.
+5. Si un `[À CONFIRMER]` a reçu une réponse dans la PR : l'intégrer et passer
+   en `scheduled` à la date prévue (si elle est encore dans le futur ; sinon
+   prochain 8, 18 ou 28 à 09:00 UTC). Sans réponse : laisser en `draft`.
+6. Commenter la PR avec la grille notée (OK / corrigé / à confirmer) et l'URL
+   d'aperçu privé à jour.
+
+## 8. Jour de publication (détail)
+
+1. `list` : article dont `published_at` est aujourd'hui et `status` publié.
+   S'il n'y en a pas (brouillon bloqué), le signaler avec la raison.
+2. Page publique : HTTP 200 ; `og:title`, `og:image`, `description`, lien
+   canonique et JSON-LD `BlogPosting` présents ; l'article figure dans
+   `/sitemap.xml` et `/blog/feed.xml` ; l'image de couverture répond.
+3. Rapport : les textes de `docs/social/<slug>.md` prêts à copier, avec l'URL
+   publique. Commenter la PR : « Publié, prête à fusionner ».
+
+## 9. Corps de PR d'un article
+
+```markdown
+## <titre>
+
+- Publication programmée : <date> 09:00 UTC (statut : scheduled | draft)
+- Aperçu privé : <url d'aperçu>
+- Sujet : <ID> · Notes de vécu : remplies | absentes
+- Mots : <n> · Figures : <n>
+
+### Résumé
+<3 phrases>
+
+### À confirmer par Hermann
+- [ ] <question> (ou « Rien »)
+
+### Sources vérifiées
+- <lien>
+
+### Auto-relecture
+<grille notée>
+```
+
+## 10. Erreurs
+
+| Réponse | Cause probable | Action |
 | --- | --- | --- |
-| `503 not_configured` | secret Fly absent | arreter, signaler, ne pas reessayer |
-| `401 unauthorized` | jeton de session different | arreter, demander la rotation |
-| `409 slug_taken` | slug deja pris par un autre article | changer de slug, ne pas ecraser |
-| `422 ...` | champ invalide | corriger la charge utile, ne pas boucler |
-| `415 unsupported_image` | format d'image | convertir en WebP ou PNG |
-| reseau | panne Fly ou reseau local | reessayer une fois, puis signaler |
+| jeton introuvable / `503 not_configured` | fichier `blog.env` ou secret Fly absent | arrêter, signaler, ne pas réessayer |
+| `401 unauthorized` | jeton local différent du secret Fly | arrêter, demander la rotation |
+| `409 slug_taken` | slug pris par un autre article | changer de slug avant publication, ne pas écraser |
+| `422 …` | champ invalide | corriger, une seule nouvelle tentative |
+| `415 unsupported_image` | format | convertir en WebP |
+| réseau | panne Fly ou locale | réessayer une fois, puis signaler |
+| `gh` refusé | authentification | faire le reste, signaler que la PR n'a pas été ouverte |
 
-## Regles editoriales
+Ne jamais boucler sur une erreur.
 
-* Le blog engage Hermann : exactitude, pas d'exageration, pas de contenu genere
-  sans relecture humaine des faits.
-* Les donnees clients (OIF, Sanlam Allianz, Assemblee nationale du Togo, clients
-  microfinance) restent confidentielles : decrire la categorie de probleme et
-  l'architecture generique, jamais les noms de personnes, montants ou documents
-  internes.
-* Slug stable apres publication ; ne jamais supprimer un article publie sans
-  instruction explicite.
+## 11. Règles invariantes
+
+* Le blog engage Hermann : exactitude, pas de vécu inventé, pas d'exagération.
+* Confidentialité : section 9 du guide de style.
+* Un article par exécution de rédaction. Slug stable après publication.
+* Ne jamais supprimer un article ni réutiliser un slug du registre.
+* Ne jamais afficher, enregistrer ou committer le jeton.
