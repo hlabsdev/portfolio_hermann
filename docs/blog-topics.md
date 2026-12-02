@@ -33,7 +33,7 @@ vérification (1 = rapide, 5 = lourd).
 
 | # | Titre de travail | Angle | Statut | Difficulté |
 | --- | --- | --- | --- | --- |
-| C1 | Microfinance offline-first : synchroniser sans perdre une écriture | Architecture Django/Flutter, conflits, files d'attente, support | a traiter | 4 |
+| C1 | Microfinance offline-first : synchroniser sans perdre une écriture | Architecture Django/Flutter, conflits, files d'attente, support | traite (`microfinance-offline-first-synchronisation`, 08/12/2026) | 4 |
 | C2 | Facturation et primes : industrialiser un modèle actuariel en production | Pipeline Python, validation métier, traçabilité | a traiter | 4 |
 
 ## Pilier D — Ingénierie d'équipe et secteur public
@@ -48,8 +48,8 @@ vérification (1 = rapide, 5 = lourd).
 
 1. ~~**B1** — Transcrire les débats parlementaires~~ (publié le 12/11/2026)
 2. ~~**A1** — Un blog Phoenix LiveView qui se publie tout seul~~ (publié le 22/11/2026)
-3. ~~**B3** — Recherche sémantique pour des PME francophones~~ (programmé le 08/12/2026)
-4. **C1** — Microfinance offline-first
+3. ~~**B3** — Recherche sémantique pour des PME francophones~~ (publié le 01/12/2026)
+4. ~~**C1** — Microfinance offline-first~~ (programmé le 08/12/2026)
 5. **A2** — Phoenix sur Fly.io : persistance par volume
 6. **D1** — Keycloak et fédération d'identités
 7. **D2** — Maintenance d'un logiciel public non budgétée

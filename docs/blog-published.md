@@ -7,7 +7,8 @@ slug présent ici.
 
 | Date d'envoi | Titre | Slug | Statut | Publication | Sujet de la banque cloture |
 | --- | --- | --- | --- | --- | --- |
-| 01/12/2026 | Recherche sémantique pour des PME francophones : du mapping au ranking | recherche-semantique-pme-francophones | scheduled | 08/12/2026 | B3 |
+| 02/12/2026 | Microfinance offline-first : synchroniser sans perdre une écriture | microfinance-offline-first-synchronisation | scheduled | 08/12/2026 | C1 |
+| 01/12/2026 | Recherche sémantique pour des PME francophones : du mapping au ranking | recherche-semantique-pme-francophones | published | 01/12/2026 | B3 |
 | 22/11/2026 | Un blog Phoenix LiveView qui se publie tout seul | blog-phoenix-autopublication | published | 22/11/2026 | A1 |
 | 12/11/2026 | Transcrire les débats parlementaires sans trahir la parole publique | transcription-debats-parlementaires | published | 12/11/2026 | B1 |
 
