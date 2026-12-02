@@ -18,12 +18,13 @@ if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
     exit 127
 }
 
-if (-not $env:BLOG_PUBLISH_TOKEN) {
+$tokenFile = if ($env:BLOG_TOKEN_FILE) { $env:BLOG_TOKEN_FILE } else { Join-Path $HOME ".config/portfolio-hermann/blog.env" }
+if (-not $env:BLOG_PUBLISH_TOKEN -and -not (Test-Path $tokenFile)) {
     [Console]::Error.WriteLine("BLOG_PUBLISH_TOKEN absent de l'environnement : configurer le secret Fly et le coffre de secrets de la tache.")
     exit 2
 }
 
-$prompt = Get-Content (Join-Path $repo "docs/claude-task.md") -Raw
+$prompt = Get-Content (Join-Path $repo "docs/tasks/redaction.md") -Raw
 $claudeArgs = @("--permission-mode", $PermissionMode, "-p", $prompt)
 if ($env:CLAUDE_EXTRA_ARGS) {
     $claudeArgs = @($env:CLAUDE_EXTRA_ARGS -split "\s+") + $claudeArgs

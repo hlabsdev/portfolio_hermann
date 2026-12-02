@@ -38,7 +38,7 @@ defmodule PortfolioHermannWeb.ProjectsLive do
 
   @impl true
   def handle_event("toggle_view", %{"mode" => mode}, socket) do
-    {:noreply, assign(socket, :view_mode, String.to_atom(mode))}
+    {:noreply, assign(socket, :view_mode, view_mode(mode))}
   end
 
   @impl true
@@ -87,10 +87,10 @@ defmodule PortfolioHermannWeb.ProjectsLive do
 
   @impl true
   def handle_event("sort", %{"by" => sort_by}, socket) do
-    sorted_projects = sort_projects(socket.assigns.filtered_projects, String.to_atom(sort_by))
+    sort_by = sort_key(sort_by)
+    sorted_projects = sort_projects(socket.assigns.filtered_projects, sort_by)
 
-    {:noreply,
-     assign(socket, sort_by: String.to_atom(sort_by), filtered_projects: sorted_projects)}
+    {:noreply, assign(socket, sort_by: sort_by, filtered_projects: sorted_projects)}
   end
 
   @impl true
@@ -738,6 +738,15 @@ defmodule PortfolioHermannWeb.ProjectsLive do
       Enum.all?(techs, &(&1 in (project["techs"] || [])))
     end)
   end
+
+  # Ces valeurs viennent du navigateur : liste blanche, jamais String.to_atom/1
+  # (chaque atome créé est permanent et la table des atomes est bornée).
+  defp view_mode("list"), do: :list
+  defp view_mode(_), do: :grid
+
+  defp sort_key("popular"), do: :popular
+  defp sort_key("likes"), do: :likes
+  defp sort_key(_), do: :recent
 
   defp sort_projects(projects, :recent) do
     Enum.sort_by(projects, &(&1["year"] || 0), :desc)

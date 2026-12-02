@@ -14,6 +14,12 @@ defmodule PortfolioHermannWeb.Router do
     plug :accepts, ["json"]
   end
 
+  # Déclaré avant `live "/blog/:slug"` pour que feed.xml ne soit pas pris pour un slug.
+  scope "/", PortfolioHermannWeb do
+    get "/sitemap.xml", FeedController, :sitemap
+    get "/blog/feed.xml", FeedController, :rss
+  end
+
   scope "/", PortfolioHermannWeb do
     pipe_through :browser
 
@@ -36,9 +42,12 @@ defmodule PortfolioHermannWeb.Router do
   scope "/api", PortfolioHermannWeb do
     pipe_through :api
 
+    get "/articles", ArticleApiController, :index
+    get "/articles/:slug", ArticleApiController, :show
     post "/articles", ArticleApiController, :upsert
     delete "/articles/:slug", ArticleApiController, :delete
     post "/articles/media", ArticleMediaController, :create
+    get "/export", ExportController, :create
   end
 
   scope "/admin", PortfolioHermannWeb do

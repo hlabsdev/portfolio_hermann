@@ -136,6 +136,13 @@ defmodule PortfolioHermannWeb.AdminArticlesLive do
                   href={~p"/blog/#{article["slug"]}"}
                   class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
                 >Aperçu</.link>
+              <% else %>
+                <a
+                  href={PortfolioHermannWeb.ArticlePreview.url(article)}
+                  target="_blank"
+                  rel="noopener"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                >Aperçu privé</a>
               <% end %>
               <%= if article_status != "published" do %>
                 <button
