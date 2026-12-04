@@ -59,12 +59,15 @@ vérification (1 = rapide, 5 = lourd).
 11. **B4** — Chatbot institutionnel ancré dans des documents officiels
 12. **A3** — LiveView en production : les pièges
 
-## Notes de veille (vérifiées le 12 novembre 2026)
+## Notes de veille (vérifiées le 4 décembre 2026)
 
 À relire avant de rédiger, pour ne pas publier une version fausse :
 
-* Versions installées au 22 novembre 2026 : Elixir 1.20.5 / OTP 29.1.2,
+* Versions installées au 4 décembre 2026 : Elixir 1.20.5 / OTP 29.1.2,
   Phoenix 1.8.17, LiveView 1.2.15, MDEx 0.14.7 (voir `mix.lock` et `Dockerfile`).
+  Versions stables publiées le même jour : Elixir 1.20.5, Phoenix 1.8.17,
+  LiveView 1.2.15 (à jour) ; MDEx 0.15.1 (le dépôt est en 0.14.7, mise à jour
+  à planifier, hors périmètre de la maintenance).
   Ne pas annoncer Phoenix 1.9 ou LiveView 1.3 comme publiés : ils sont en
   développement.
 * Les volumes Fly sont liés à une Machine, non répliqués, avec des snapshots ;
